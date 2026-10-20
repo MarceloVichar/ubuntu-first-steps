@@ -337,6 +337,17 @@ log "Vinegar (Roblox Studio) e Rokit (rojo, lune, selene, stylua, luau-lsp por p
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 flatpak install --user -y --noninteractive flathub org.vinegarhq.Vinegar >/dev/null \
   || warn "Vinegar não instalou (rode de novo mais tarde)"
+# Os apps flatpak só entram no menu depois de um logout/login (o XDG_DATA_DIRS da sessão
+# ainda não tem as pastas do flatpak). Links em ~/.local/share deixam o Vinegar visível já;
+# depois do próximo login o GNOME usa o mesmo arquivo, sem duplicar o atalho.
+FP_EXPORTS="$HOME/.local/share/flatpak/exports/share"
+if [[ -f $FP_EXPORTS/applications/org.vinegarhq.Vinegar.desktop ]]; then
+  mkdir -p "$HOME/.local/share/applications" "$HOME/.local/share/icons/hicolor/scalable/apps"
+  ln -sfn "$FP_EXPORTS/applications/org.vinegarhq.Vinegar.desktop" "$HOME/.local/share/applications/"
+  for icon in "$FP_EXPORTS"/icons/hicolor/scalable/apps/org.vinegarhq.Vinegar*.svg; do
+    [[ -e $icon ]] && ln -sfn "$icon" "$HOME/.local/share/icons/hicolor/scalable/apps/"
+  done
+fi
 # Rokit instala as ferramentas listadas no rokit.toml de cada projeto (`rokit install`)
 # e põe ~/.rokit/bin no PATH (via ~/.rokit/env, carregado por .zshenv/.profile/.bashrc)
 [[ -x $HOME/.rokit/bin/rokit ]] \
