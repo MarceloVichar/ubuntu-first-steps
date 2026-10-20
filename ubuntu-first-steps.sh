@@ -64,7 +64,7 @@ EOF
   apt-get update -qq
   apt-get full-upgrade -y
   apt-get install -y zsh git curl wget ca-certificates gnupg build-essential \
-                     fonts-powerline unzip
+                     fonts-powerline unzip flatpak
 
   log "Repositório oficial do Docker"
   curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
@@ -329,6 +329,18 @@ if command -v omp >/dev/null; then
   omp token anthropic >/dev/null 2>&1 || warn "omp sem login na Anthropic: rode 'omp login' uma vez"
 fi
 command -v claude >/dev/null && { claude --version >/dev/null 2>&1 || true; }
+
+# ------------------------------------------------- Desenvolvimento Roblox
+# Roblox Studio não tem versão Linux: roda via Vinegar (Wine) em flatpak, no
+# escopo do usuário. O Studio é baixado pelo próprio Vinegar na 1ª abertura.
+log "Vinegar (Roblox Studio) e Rokit (rojo, lune, selene, stylua, luau-lsp por projeto)"
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user -y --noninteractive flathub org.vinegarhq.Vinegar >/dev/null \
+  || warn "Vinegar não instalou (rode de novo mais tarde)"
+# Rokit instala as ferramentas listadas no rokit.toml de cada projeto (`rokit install`)
+# e põe ~/.rokit/bin no PATH (via ~/.rokit/env, carregado por .zshenv/.profile/.bashrc)
+[[ -x $HOME/.rokit/bin/rokit ]] \
+  || curl -fsSL https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | bash >/dev/null
 
 # ---------------------------------------------------------------- GitHub CLI
 log "Conectando ao GitHub"
