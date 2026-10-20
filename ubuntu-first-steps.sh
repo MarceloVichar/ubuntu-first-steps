@@ -354,8 +354,9 @@ fi
 # e põe ~/.rokit/bin no PATH (via ~/.rokit/env, carregado por .zshenv/.profile/.bashrc)
 [[ -x $HOME/.rokit/bin/rokit ]] \
   || curl -fsSL https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | bash >/dev/null
-# O pacote ydotool liga um serviço de usuário no login; fica desligado (sobe só quando preciso).
-systemctl --user disable ydotool.service >/dev/null 2>&1 || true
+# O pacote ydotool liga um serviço de usuário para todos no login (via /etc); mascarar é o
+# único jeito de desligar só para este usuário. O daemon sobe à mão quando um agente precisa.
+systemctl --user mask ydotool.service >/dev/null 2>&1 || true
 
 # ---------------------------------------------------------------- GitHub CLI
 log "Conectando ao GitHub"
