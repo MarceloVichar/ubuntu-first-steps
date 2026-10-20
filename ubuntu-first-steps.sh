@@ -63,8 +63,10 @@ EOF
   log "Atualizando o sistema"
   apt-get update -qq
   apt-get full-upgrade -y
+  # xdotool/imagemagick: listar e capturar janelas X (XWayland, ex.: Studio no Wine);
+  # ydotool: clique e teclado reais no Wayland (o daemon ydotoold só sobe quando um agente precisa)
   apt-get install -y zsh git curl wget ca-certificates gnupg build-essential \
-                     fonts-powerline unzip flatpak
+                     fonts-powerline unzip flatpak xdotool imagemagick ydotool
 
   log "Repositório oficial do Docker"
   curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
