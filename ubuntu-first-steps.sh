@@ -65,9 +65,10 @@ EOF
   apt-get full-upgrade -y
   # xdotool/imagemagick: listar e capturar janelas X (XWayland, ex.: Studio no Wine);
   # ydotool: clique e teclado reais no Wayland (o daemon ydotoold só sobe quando um agente precisa)
+  # ffmpeg: montar vídeos a partir de quadros capturados (gravação de tela para anúncios)
   # libreoffice-calc-nogui + python3-openpyxl: gerar e recalcular planilhas sem tela (testes de produtos .xlsx)
   apt-get install -y zsh git curl wget ca-certificates gnupg build-essential \
-                     fonts-powerline unzip flatpak xdotool imagemagick ydotool \
+                     fonts-powerline unzip flatpak xdotool imagemagick ydotool ffmpeg \
                      libreoffice-calc-nogui python3-openpyxl
 
   log "Repositório oficial do Docker"

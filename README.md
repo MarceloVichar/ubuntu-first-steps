@@ -31,6 +31,7 @@ Script que prepara um Ubuntu novo para desenvolvimento, de forma não interativa
 | **Vinegar** (Roblox Studio) | flatpak do Flathub, escopo do usuário (`org.vinegarhq.Vinegar`) | O Studio não tem versão Linux; o Vinegar roda via Wine e baixa o Studio na 1ª abertura |
 | **Rokit** | instalador oficial (`rojo-rbx/rokit`), se faltar | Gerencia rojo, lune, selene, stylua e luau-lsp por projeto (`rokit install` lê o `rokit.toml`) |
 | **xdotool, ImageMagick, ydotool** | apt | Para agentes (omp/Claude) enxergarem e clicarem em janelas, como o Studio no Wine. O `ydotoold` não fica ligado: sobe só quando necessário (`sudo ydotoold --socket-path=/tmp/.ydotool_socket --socket-own=$(id -u):$(id -g)`) |
+| **ffmpeg** | apt | Para agentes montarem vídeos de tela (ex.: trailer de produto a partir de quadros capturados do Studio com `xwd`, já que o `x11grab` sai preto em janelas desenhadas pela GPU) |
 | **LibreOffice Calc (sem interface) e openpyxl** | apt (`libreoffice-calc-nogui`, `python3-openpyxl`) | Para agentes gerarem planilhas `.xlsx` e recalcularem as fórmulas sem abrir janela (`soffice --headless`), em testes de produtos digitais |
 
 Os repositórios usam o formato moderno do apt (`.sources`, deb822) com chave GPG em `signed-by`, sem `apt-key`.
