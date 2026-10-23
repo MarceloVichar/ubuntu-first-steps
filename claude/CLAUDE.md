@@ -25,3 +25,7 @@ Este arquivo é lido pelo Claude Code e pelo omp (oh-my-pi). Vale para qualquer 
   - Ferramentas, shell, sistema → `~/ubuntu-first-steps/ubuntu-first-steps.sh` (github.com/MarceloVichar/ubuntu-first-steps)
   - Teste o script de novo após mudar; commit com mensagem em português; push só depois que o usuário aprovar.
 - Prefira versões **LTS** e repositórios oficiais; não confie em versões fixas antigas.
+
+## Navegador para tarefas automatizadas
+- **Padrão desejado: [ego lite](https://github.com/citrolabs/ego-lite)** (cada agente trabalha no próprio "Space", sem mexer nas abas do Marcelo). **Em 2026-10-23 ele só existe para macOS e Windows; Linux está no roadmap.** Em máquina macOS/Windows, use o ego lite (`npx skills add citrolabs/ego-lite` + app). Nesta máquina Ubuntu, reveja de vez em quando se já saiu a versão Linux.
+- **Até lá, no Linux:** não dirija o Chrome em uso pelo Marcelo. Use um **perfil próprio do agente** (omp: `browser.open({app: {path: "/usr/bin/google-chrome"}, headed: true})`; ou Playwright com perfil persistente). O Marcelo faz login uma vez nesse perfil, quando o site exigir.
