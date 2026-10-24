@@ -67,9 +67,25 @@ EOF
   # ydotool: clique e teclado reais no Wayland (o daemon ydotoold só sobe quando um agente precisa)
   # ffmpeg: montar vídeos a partir de quadros capturados (gravação de tela para anúncios)
   # libreoffice-calc-nogui + python3-openpyxl: gerar e recalcular planilhas sem tela (testes de produtos .xlsx)
+  # libfuse2t64: AppImages (OpenBot) montam a si mesmos com a libfuse 2
   apt-get install -y zsh git curl wget ca-certificates gnupg build-essential \
                      fonts-powerline unzip flatpak xdotool imagemagick ydotool ffmpeg \
-                     libreoffice-calc-nogui python3-openpyxl
+                     libreoffice-calc-nogui python3-openpyxl libfuse2t64
+
+  # O Ubuntu restringe user namespaces sem privilégio; sem este perfil (o mesmo que vem no
+  # AppImage, resources/linux/openbot.apparmor) o sandbox do Electron do OpenBot não sobe.
+  # Nunca rodar com --no-sandbox no lugar.
+  log "Perfil AppArmor do OpenBot"
+  cat > /etc/apparmor.d/openbot <<'EOF'
+abi <abi/4.0>,
+include <tunables/global>
+
+profile openbot "/{home/*/{Applications,Desktop,Downloads,.local/bin},opt/OpenBot}/OpenBot*.AppImage" flags=(unconfined) {
+  userns,
+  include if exists <local/openbot>
+}
+EOF
+  apparmor_parser -r /etc/apparmor.d/openbot || warn "perfil AppArmor do OpenBot não carregou"
 
   log "Repositório oficial do Docker"
   curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
@@ -334,6 +350,50 @@ if command -v omp >/dev/null; then
   omp token anthropic >/dev/null 2>&1 || warn "omp sem login na Anthropic: rode 'omp login' uma vez"
 fi
 command -v claude >/dev/null && { claude --version >/dev/null 2>&1 || true; }
+
+# ------------------------------------------------------------------- OpenBot
+# Workspace multiagente (Codex, Claude, Grok...). AppImage em ~/Applications: o próprio app
+# se atualiza pelo GitHub e regrava o atalho do menu a cada abertura.
+log "OpenBot"
+OPENBOT="$HOME/Applications/OpenBot.AppImage"
+if [[ ! -x $OPENBOT ]]; then
+  OB_URL=https://github.com/nightly-labs/openbot/releases/latest/download
+  OB_YML=latest-linux.yml; [[ $(uname -m) == aarch64 ]] && OB_YML=latest-linux-arm64.yml
+  if OB_META="$(curl -fsSL "$OB_URL/$OB_YML")"; then
+    mkdir -p "$HOME/Applications"
+    curl -fL --progress-bar -o "$OPENBOT.part" "$OB_URL/$(awk '/^path:/{print $2}' <<<"$OB_META")" || true
+    # confere com o sha512 publicado na release (mesmo formato do electron-updater: base64)
+    if [[ -f $OPENBOT.part && "$(openssl dgst -sha512 -binary "$OPENBOT.part" | base64 -w0)" == "$(awk '/^sha512:/{print $2}' <<<"$OB_META")" ]]; then
+      chmod +x "$OPENBOT.part" && mv "$OPENBOT.part" "$OPENBOT"
+    else
+      rm -f "$OPENBOT.part"; warn "OpenBot: download falhou ou checksum não confere"
+    fi
+  else
+    warn "OpenBot: não consegui ler a última release"
+  fi
+fi
+# atalho no menu já agora, igual ao que o app grava na 1ª abertura
+if [[ -x $OPENBOT && ! -f $HOME/.local/share/applications/openbot.desktop ]]; then
+  mkdir -p "$HOME/.local/share/applications" "$HOME/.local/share/icons"
+  OB_TMP="$(mktemp -d)"
+  (cd "$OB_TMP" && "$OPENBOT" --appimage-extract 'usr/share/icons/hicolor/*/apps/openbot.png' >/dev/null) \
+    && convert "$OB_TMP"/squashfs-root/usr/share/icons/hicolor/*/apps/openbot.png -resize 256x256 "$HOME/.local/share/icons/openbot.png"
+  rm -rf "$OB_TMP"
+  cat > "$HOME/.local/share/applications/openbot.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=OpenBot
+Comment=A local-first multi-agent desktop workspace.
+Exec="$OPENBOT" %U
+Icon=$HOME/.local/share/icons/openbot.png
+Terminal=false
+Categories=Development;
+StartupWMClass=openbot
+MimeType=x-scheme-handler/openbot;
+EOF
+  update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
+  xdg-mime default openbot.desktop x-scheme-handler/openbot
+fi
 
 # ------------------------------------------------- Desenvolvimento Roblox
 # Roblox Studio não tem versão Linux: roda via Vinegar (Wine) em flatpak, no
