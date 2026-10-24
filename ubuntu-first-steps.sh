@@ -5,7 +5,7 @@
 #  Testado em: Ubuntu 26.04 LTS.
 #  Instala: atualizações do sistema, Git, Zsh + Oh My Zsh (agnoster), NVM + Node
 #  LTS, Yarn/pnpm (Corepack), Docker Engine + Compose, VS Code, GitHub CLI e
-#  chave SSH cadastrada no GitHub.
+#  chave SSH cadastrada no GitHub, swap em zram.
 #
 #  Uso:
 #     ./ubuntu-first-steps.sh
@@ -86,6 +86,30 @@ profile openbot "/{home/*/{Applications,Desktop,Downloads,.local/bin},opt/OpenBo
 }
 EOF
   apparmor_parser -r /etc/apparmor.d/openbot || warn "perfil AppArmor do OpenBot não carregou"
+
+  # Swap comprimido na RAM (zstd), usado antes do /swap.img. Sem ele, um pico (build
+  # Android/React Native, muitas abas) cai direto no swap em disco, a pressão de memória passa
+  # de 50% e o systemd-oomd mata o app inteiro (aconteceu com o OpenBot com 16 GB de RAM).
+  log "Swap em zram"
+  apt-get install -y systemd-zram-generator
+  cat > /etc/systemd/zram-generator.conf <<'EOF'
+# Criado por ubuntu-first-steps: swap comprimido na RAM (zstd), antes do swap em disco
+[zram0]
+zram-size = min(ram / 2, 8192)
+compression-algorithm = zstd
+swap-priority = 100
+EOF
+  # valores recomendados para zram (Fedora/Pop!_OS): swap barato, sem leitura antecipada
+  cat > /etc/sysctl.d/99-zram.conf <<'EOF'
+# Criado por ubuntu-first-steps: ajustes recomendados para swap em zram
+vm.swappiness = 180
+vm.page-cluster = 0
+vm.watermark_boost_factor = 0
+vm.watermark_scale_factor = 125
+EOF
+  sysctl -q --system
+  systemctl daemon-reload
+  systemctl start systemd-zram-setup@zram0.service dev-zram0.swap || warn "zram não subiu (reinicie o PC)"
 
   log "Repositório oficial do Docker"
   curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
@@ -393,6 +417,19 @@ MimeType=x-scheme-handler/openbot;
 EOF
   update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
   xdg-mime default openbot.desktop x-scheme-handler/openbot
+fi
+
+# Gradle: em ~/.gradle/gradle.properties vale para todo build local e ganha do gradle.properties
+# do projeto. React Native compila o C++ só para o emulador (x86_64) em vez das 4 arquiteturas:
+# com as 4, o build abre dezenas de clang++ e esgota a RAM. `expo run:android` com celular
+# conectado passa a arquitetura via -P e ignora isto; builds da EAS rodam na nuvem.
+mkdir -p "$HOME/.gradle"
+if ! grep -q '^reactNativeArchitectures=' "$HOME/.gradle/gradle.properties" 2>/dev/null; then
+  cat >> "$HOME/.gradle/gradle.properties" <<'EOF'
+# ubuntu-first-steps: React Native só para o emulador (x86_64). APK local para celular:
+# ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+reactNativeArchitectures=x86_64
+EOF
 fi
 
 # ------------------------------------------------- Desenvolvimento Roblox

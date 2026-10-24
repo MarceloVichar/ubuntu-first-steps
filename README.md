@@ -34,6 +34,8 @@ Script que prepara um Ubuntu novo para desenvolvimento, de forma não interativa
 | **xdotool, ImageMagick, ydotool** | apt | Para agentes (omp/Claude) enxergarem e clicarem em janelas, como o Studio no Wine. O `ydotoold` não fica ligado: sobe só quando necessário (`sudo ydotoold --socket-path=/tmp/.ydotool_socket --socket-own=$(id -u):$(id -g)`) |
 | **ffmpeg** | apt | Para agentes montarem vídeos de tela (ex.: trailer de produto a partir de quadros capturados do Studio com `xwd`, já que o `x11grab` sai preto em janelas desenhadas pela GPU) |
 | **LibreOffice Calc (sem interface) e openpyxl** | apt (`libreoffice-calc-nogui`, `python3-openpyxl`) | Para agentes gerarem planilhas `.xlsx` e recalcularem as fórmulas sem abrir janela (`soffice --headless`), em testes de produtos digitais |
+| **Swap em zram** | `systemd-zram-generator`: metade da RAM (máx. 8 GB), zstd, prioridade 100; `vm.swappiness=180` e `vm.page-cluster=0` em `/etc/sysctl.d/99-zram.conf` | Swap comprimido na RAM, usado antes do `/swap.img` (que fica como reserva). Evita que picos de memória virem pressão alta e o `systemd-oomd` mate o app |
+| **Gradle: React Native só x86_64** | `reactNativeArchitectures=x86_64` em `~/.gradle/gradle.properties` | Builds Android locais compilam o C++ só para o emulador, em vez de 4 arquiteturas que esgotam a RAM. Celular conectado via `expo run:android` e EAS não são afetados; APK local para celular: `-PreactNativeArchitectures=arm64-v8a` |
 
 Os repositórios usam o formato moderno do apt (`.sources`, deb822) com chave GPG em `signed-by`, sem `apt-key`.
 
@@ -127,6 +129,7 @@ sudo systemctl enable --now docker.service containerd.service
 - **Símbolos do agnoster quebrados ou desalinhados**: o `fonts-powerline` sozinho só "empresta" os símbolos de outra fonte. O script instala a MesloLGS NF, que já tem os glifos. Feche e abra o terminal depois de rodar.
 - **`claude: command not found` no zsh**: o instalador do Claude Code só adiciona `~/.local/bin` ao `.bashrc`. O script coloca esse diretório no PATH do zsh e da sessão gráfica.
 - **`gh` diz "token is invalid" depois do primeiro logout**: numa instalação nova, o chaveiro "Login" do GNOME só é criado no primeiro login, e o token salvo antes disso fica em outro chaveiro. Ao rodar de novo, o script encontra esse token e o regrava, sem pedir novo login.
+- **App (ex.: OpenBot) fechado com "killed due to memory pressure"**: o `systemd-oomd` mata o grupo inteiro quando a pressão de memória passa de 50% por 20 s, mesmo com RAM sobrando no resto do tempo. Causa típica: build Android de React Native compilando C++ para 4 arquiteturas em paralelo. O script liga swap em zram e limita os builds locais a x86_64. Confira com `journalctl -u systemd-oomd` e `swapon --show`.
 
 ## Mudanças em relação à versão antiga
 
