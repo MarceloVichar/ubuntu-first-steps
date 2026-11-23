@@ -87,6 +87,19 @@ profile openbot "/{home/*/{Applications,Desktop,Downloads,.local/bin},opt/OpenBo
 EOF
   apparmor_parser -r /etc/apparmor.d/openbot || warn "perfil AppArmor do OpenBot não carregou"
 
+  # Mesmo motivo para o Obsidian (Electron em AppImage; o .desktop dele vem com --no-sandbox)
+  log "Perfil AppArmor do Obsidian"
+  cat > /etc/apparmor.d/obsidian <<'EOF'
+abi <abi/4.0>,
+include <tunables/global>
+
+profile obsidian "/home/*/Applications/Obsidian*.AppImage" flags=(unconfined) {
+  userns,
+  include if exists <local/obsidian>
+}
+EOF
+  apparmor_parser -r /etc/apparmor.d/obsidian || warn "perfil AppArmor do Obsidian não carregou"
+
   # Swap comprimido na RAM (zstd), usado antes do /swap.img. Sem ele, um pico (build
   # Android/React Native, muitas abas) cai direto no swap em disco, a pressão de memória passa
   # de 50% e o systemd-oomd mata o app inteiro (aconteceu com o OpenBot com 16 GB de RAM).
@@ -417,6 +430,51 @@ MimeType=x-scheme-handler/openbot;
 EOF
   update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
   xdg-mime default openbot.desktop x-scheme-handler/openbot
+fi
+
+# ------------------------------------------------------------------- Obsidian
+# Notas em Markdown (segundo cérebro). AppImage oficial em ~/Applications; o app atualiza o
+# próprio conteúdo sozinho, o AppImage só precisa ser trocado em versões grandes do instalador.
+log "Obsidian"
+OBSIDIAN="$HOME/Applications/Obsidian.AppImage"
+if [[ ! -x $OBSIDIAN ]]; then
+  OBS_RE='^Obsidian-[0-9.]+\.AppImage$'; [[ $(uname -m) == aarch64 ]] && OBS_RE='^Obsidian-[0-9.]+-arm64\.AppImage$'
+  if OBS_ASSET="$(curl -fsSL https://api.github.com/repos/obsidianmd/obsidian-releases/releases/latest \
+        | jq -er --arg re "$OBS_RE" '.assets[] | select(.name|test($re)) | "\(.browser_download_url) \(.digest)"')"; then
+    read -r OBS_URL OBS_SHA <<<"$OBS_ASSET"
+    mkdir -p "$HOME/Applications"
+    curl -fL --progress-bar -o "$OBSIDIAN.part" "$OBS_URL" || true
+    # confere com o sha256 que o GitHub publica para o arquivo da release
+    if [[ -f $OBSIDIAN.part && "sha256:$(sha256sum "$OBSIDIAN.part" | cut -d' ' -f1)" == "$OBS_SHA" ]]; then
+      chmod +x "$OBSIDIAN.part" && mv "$OBSIDIAN.part" "$OBSIDIAN"
+    else
+      rm -f "$OBSIDIAN.part"; warn "Obsidian: download falhou ou checksum não confere"
+    fi
+  else
+    warn "Obsidian: não consegui ler a última release"
+  fi
+fi
+if [[ -x $OBSIDIAN && ! -f $HOME/.local/share/applications/obsidian.desktop ]]; then
+  mkdir -p "$HOME/.local/share/applications" "$HOME/.local/share/icons"
+  OBS_TMP="$(mktemp -d)"
+  (cd "$OBS_TMP" && "$OBSIDIAN" --appimage-extract 'usr/share/icons/hicolor/256x256/apps/obsidian.png' >/dev/null) \
+    && cp "$OBS_TMP"/squashfs-root/usr/share/icons/hicolor/256x256/apps/obsidian.png "$HOME/.local/share/icons/obsidian.png"
+  rm -rf "$OBS_TMP"
+  # igual ao .desktop do AppImage, sem --no-sandbox (o perfil AppArmor acima libera o sandbox)
+  cat > "$HOME/.local/share/applications/obsidian.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Obsidian
+Comment=Notas em Markdown
+Exec="$OBSIDIAN" %U
+Icon=$HOME/.local/share/icons/obsidian.png
+Terminal=false
+Categories=Office;
+StartupWMClass=md.obsidian.Obsidian
+MimeType=text/markdown;application/x-obsidian-canvas;application/x-obsidian-base;x-scheme-handler/obsidian;
+EOF
+  update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
+  xdg-mime default obsidian.desktop x-scheme-handler/obsidian
 fi
 
 # Gradle: em ~/.gradle/gradle.properties vale para todo build local e ganha do gradle.properties
