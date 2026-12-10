@@ -127,7 +127,9 @@ EOF
   # Dual boot com Windows: o Windows se coloca em 1º na ordem de boot da UEFI (na instalação
   # e em atualizações grandes) e o PC liga direto nele, sem passar pelo GRUB. Põe o Ubuntu
   # (shim → GRUB) em 1º e mostra o menu por 10 s, com o Windows pré-selecionado.
-  if [[ -d /sys/firmware/efi ]] && win="$(os-prober 2>/dev/null | grep -m1 ':Windows:')"; then
+  # Placas MSI guardam a própria prioridade de boot e desfazem o efibootmgr a cada boot: nelas,
+  # é preciso pôr "ubuntu" no Boot Option #1 da BIOS uma vez (README).
+  if [[ -d /sys/firmware/efi ]] && win="$(os-prober 2>/dev/null | grep -m1 ':Windows:efi$')"; then
     log "Dual boot: menu do GRUB por 10 s com o Windows pré-selecionado, relógio em hora local"
     ubuntu_boot="$(efibootmgr | grep -m1 -iE '^Boot[0-9A-F]{4}\* ?ubuntu' | cut -c5-8 || true)"
     if [[ -n $ubuntu_boot ]]; then
@@ -136,22 +138,42 @@ EOF
     else
       warn "entrada Ubuntu não encontrada no efibootmgr; ordem de boot não alterada"
     fi
-    # o id da entrada do os-prober leva o UUID da partição EFI do Windows
-    cat > /etc/default/grub.d/90-dual-boot.cfg <<EOF
-# Criado por ubuntu-first-steps: menu sempre visível, Windows pré-selecionado.
-# Apague e rode update-grub para voltar ao boot direto no Ubuntu.
-GRUB_DISABLE_OS_PROBER=false
+    # Entrada própria do Windows, antes do Ubuntu (o os-prober só a põe depois do Ubuntu e com
+    # o nome "Windows Boot Manager (on /dev/...)"); os-prober e memtest saem do menu.
+    win_dev="${win%%@*}"; win_efi="${win#*@}"; win_efi="${win_efi%%:*}"
+    cat > /etc/grub.d/09_windows <<EOF
+#!/bin/sh
+# Criado por ubuntu-first-steps: Windows como 1ª entrada do menu do GRUB.
+exec tail -n +4 "\$0"
+menuentry 'Windows' --class windows --class os \$menuentry_id_option 'windows' {
+	insmod part_gpt
+	insmod fat
+	search --no-floppy --fs-uuid --set=root $(blkid -s UUID -o value "$win_dev")
+	chainloader $win_efi
+}
+EOF
+    chmod 755 /etc/grub.d/09_windows
+    cat > /etc/default/grub.d/90-dual-boot.cfg <<'EOF'
+# Criado por ubuntu-first-steps: menu sempre visível, Windows (/etc/grub.d/09_windows) em 1º
+# e pré-selecionado. Apague este arquivo e o 09_windows e rode update-grub para desfazer.
+GRUB_DISABLE_OS_PROBER=true
+GRUB_DISABLE_MEMTEST=true
 GRUB_TIMEOUT_STYLE=menu
 GRUB_TIMEOUT=10
-GRUB_DEFAULT="osprober-efi-$(blkid -s UUID -o value "${win%%@*}")"
+GRUB_DEFAULT=windows
 EOF
     update-grub
     # O Windows lê o relógio da placa-mãe (RTC) como hora local; o Ubuntu grava em UTC, e
     # o Windows abre 3 h adiantado depois de usar o Ubuntu. Faz o Ubuntu usar hora local
     # também (sem horário de verão no Brasil desde 2019, então sem o problema da troca de hora).
-    # (sem --adjust-system-clock: ele acertaria o relógio do sistema pelo RTC ainda em UTC, 3 h errado;
-    # sem ele, a hora certa do sistema é que vai para o RTC)
-    timedatectl set-local-rtc 1
+    # Sem --adjust-system-clock: ele acertaria o relógio do sistema pelo RTC ainda em UTC (3 h
+    # errado); sem ele, a hora certa do sistema é que vai para o RTC.
+    if [[ "$(timedatectl show -p LocalRTC --value)" != yes ]]; then
+      timedatectl set-local-rtc 1
+      # o kernel só passa a gravar hora local no RTC a partir do próximo boot; até lá, a
+      # sincronização de 11 em 11 min do chrony grava UTC de novo
+      warn "Reinicie e entre no Ubuntu uma vez antes de abrir o Windows (relógio)"
+    fi
   fi
 
   log "Repositório oficial do Docker"
