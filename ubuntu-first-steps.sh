@@ -5,7 +5,7 @@
 #  Testado em: Ubuntu 26.04 LTS.
 #  Instala: atualizações do sistema, Git, Zsh + Oh My Zsh (agnoster), NVM + Node
 #  LTS, Yarn/pnpm (Corepack), Docker Engine + Compose, VS Code, GitHub CLI e
-#  chave SSH cadastrada no GitHub, swap em zram.
+#  chave SSH cadastrada no GitHub, swap em zram, menu de boot no dual boot.
 #
 #  Uso:
 #     ./ubuntu-first-steps.sh
@@ -123,6 +123,36 @@ EOF
   sysctl -q --system
   systemctl daemon-reload
   systemctl start systemd-zram-setup@zram0.service dev-zram0.swap || warn "zram não subiu (reinicie o PC)"
+
+  # Dual boot com Windows: o Windows se coloca em 1º na ordem de boot da UEFI (na instalação
+  # e em atualizações grandes) e o PC liga direto nele, sem passar pelo GRUB. Põe o Ubuntu
+  # (shim → GRUB) em 1º e mostra o menu por 10 s, com o Windows pré-selecionado.
+  if [[ -d /sys/firmware/efi ]] && win="$(os-prober 2>/dev/null | grep -m1 ':Windows:')"; then
+    log "Dual boot: menu do GRUB por 10 s com o Windows pré-selecionado, relógio em hora local"
+    ubuntu_boot="$(efibootmgr | grep -m1 -iE '^Boot[0-9A-F]{4}\* ?ubuntu' | cut -c5-8 || true)"
+    if [[ -n $ubuntu_boot ]]; then
+      others="$(efibootmgr | sed -n 's/^BootOrder: //p' | tr ',' '\n' | grep -vx "$ubuntu_boot" | paste -sd, - || true)"
+      efibootmgr -q -o "$ubuntu_boot${others:+,$others}"
+    else
+      warn "entrada Ubuntu não encontrada no efibootmgr; ordem de boot não alterada"
+    fi
+    # o id da entrada do os-prober leva o UUID da partição EFI do Windows
+    cat > /etc/default/grub.d/90-dual-boot.cfg <<EOF
+# Criado por ubuntu-first-steps: menu sempre visível, Windows pré-selecionado.
+# Apague e rode update-grub para voltar ao boot direto no Ubuntu.
+GRUB_DISABLE_OS_PROBER=false
+GRUB_TIMEOUT_STYLE=menu
+GRUB_TIMEOUT=10
+GRUB_DEFAULT="osprober-efi-$(blkid -s UUID -o value "${win%%@*}")"
+EOF
+    update-grub
+    # O Windows lê o relógio da placa-mãe (RTC) como hora local; o Ubuntu grava em UTC, e
+    # o Windows abre 3 h adiantado depois de usar o Ubuntu. Faz o Ubuntu usar hora local
+    # também (sem horário de verão no Brasil desde 2019, então sem o problema da troca de hora).
+    # (sem --adjust-system-clock: ele acertaria o relógio do sistema pelo RTC ainda em UTC, 3 h errado;
+    # sem ele, a hora certa do sistema é que vai para o RTC)
+    timedatectl set-local-rtc 1
+  fi
 
   log "Repositório oficial do Docker"
   curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
