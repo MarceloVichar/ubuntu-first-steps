@@ -507,6 +507,40 @@ EOF
 done
 update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null || true
 
+# ---------------------------------- Claude: rtk + plugins em todos os perfis
+# rtk (rtk-ai/rtk): hook PreToolUse que comprime a saída dos comandos (.deb do release oficial,
+# conferido pelo checksums.txt). Plugins (escopo user, se atualizam sozinhos): caveman (respostas
+# curtas), ponytail (menos código) e as skills do Matt Pocock. Vale para ~/.claude (conta principal
+# e Claude Desktop normal) e ~/.claude-<perfil> (CLI na pasta da empresa e "Claude (<perfil>)").
+log "Claude: rtk, caveman, ponytail e skills do Matt Pocock em todos os perfis"
+if ! command -v rtk >/dev/null; then
+  tmp="$(mktemp -d)"
+  tag="$(gh release view -R rtk-ai/rtk --json tagName -q .tagName)"
+  deb="rtk_${tag#v}-1_amd64.deb"
+  if gh release download "$tag" -R rtk-ai/rtk -p "$deb" -p checksums.txt -D "$tmp" \
+     && (cd "$tmp" && grep " $deb\$" checksums.txt | sha256sum -c --quiet -); then
+    sudo apt-get install -y "$tmp/$deb" >/dev/null
+  else
+    warn "rtk: download ou checksum falhou; não instalado"
+  fi
+  rm -rf "$tmp"
+fi
+CLAUDE_PLUGINS="caveman@caveman ponytail@ponytail mattpocock-skills@claude-plugins-official"
+for cfg in "$HOME/.claude" $(for p in $CLAUDE_PERFIS; do echo "$HOME/.claude-$p"; done); do
+  mkdir -p "$cfg"
+  command -v rtk >/dev/null && CLAUDE_CONFIG_DIR="$cfg" rtk init -g --auto-patch </dev/null >/dev/null 2>&1
+  command -v claude >/dev/null || continue
+  export CLAUDE_CONFIG_DIR="$cfg"
+  claude plugin marketplace add JuliusBrussee/caveman   >/dev/null 2>&1 || true
+  claude plugin marketplace add DietrichGebert/ponytail >/dev/null 2>&1 || true
+  claude plugin marketplace update claude-plugins-official >/dev/null 2>&1 || true
+  for pl in $CLAUDE_PLUGINS; do
+    claude plugin list 2>/dev/null | grep -q "❯ $pl\$" || claude plugin install "$pl" --scope user >/dev/null 2>&1 \
+      || warn "Plugin $pl não instalado em $cfg"
+  done
+  unset CLAUDE_CONFIG_DIR
+done
+
 # ------------------------------------------------------------------- OpenBot
 # Workspace multiagente (Codex, Claude, Grok...). AppImage em ~/Applications: o próprio app
 # se atualiza pelo GitHub e regrava o atalho do menu a cada abertura.

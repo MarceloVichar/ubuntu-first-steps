@@ -144,6 +144,19 @@ O navegador devolve o login por um link `claude://`, que o sistema entrega ao ap
 
 Limites: o GNOME agrupa as janelas de todas as contas no mesmo ícone do Claude; os atalhos "Novo chat" e "Nova sessão" do ícone abrem na conta principal.
 
+## Claude: rtk, caveman, ponytail e skills do Matt Pocock
+
+Instalados em **todos os perfis** (`~/.claude` e `~/.claude-<perfil>` de cada `CLAUDE_PERFIS`), então valem no CLI e em qualquer sessão da aba Code do Claude Desktop, em todas as contas:
+
+| O quê | Como | Para quê |
+|---|---|---|
+| [rtk](https://github.com/rtk-ai/rtk) | `.deb` do release oficial (checksum conferido) + `rtk init -g` | Hook `PreToolUse` que comprime a saída de `git`, testes, `ls` etc. antes de chegar ao modelo. `rtk gain` mostra a economia |
+| [caveman](https://github.com/JuliusBrussee/caveman) | plugin `caveman@caveman` | Respostas curtas, código e comandos intactos. `stop caveman` desliga na sessão; `/caveman ultra` aperta |
+| [ponytail](https://github.com/DietrichGebert/ponytail) | plugin `ponytail@ponytail` | Escreve o mínimo de código que resolve. `/ponytail lite\|full\|ultra\|off`, `/ponytail-review`, `/ponytail-audit` |
+| [skills do Matt Pocock](https://github.com/mattpocock/skills) | plugin `mattpocock-skills@claude-plugins-official` | `/grill-me`, `/grill-with-docs`, `/tdd`, `/diagnosing-bugs`... Rode `/setup-matt-pocock-skills` uma vez por repositório |
+
+Os plugins ficam em escopo de usuário e se atualizam sozinhos. Só o caveman "voz" e as skills: o proxy do caveman (`npx @caveman-ai/cli`) e o `rtk-proxy` não são instalados, porque rodam um daemon. Os hooks precisam do `node` no PATH (NVM). Novo perfil: rode o script com `CLAUDE_PERFIS` atualizado.
+
 ## Docker sob demanda
 
 Para não pesar no boot, o daemon do Docker não sobe com o sistema: ele inicia no primeiro comando `docker`, com ~1 s de atraso só nessa primeira vez. Containers com `restart: always` só voltam depois que você rodar algum comando `docker`.
