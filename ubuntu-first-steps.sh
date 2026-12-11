@@ -277,6 +277,19 @@ EOF
   log "Zsh como shell padrão de $TARGET_USER"
   usermod -s "$(command -v zsh)" "$TARGET_USER"
 
+  # Blender LTS (snap oficial da Blender Foundation): animação 3D dos vídeos, renderizada por script
+  log "Blender LTS"
+  BLENDER_LTS="$(snap info blender 2>/dev/null | awk '$1 ~ /lts\/stable:$/ {sub(/:$/,"",$1); print $1}' | sort -V | tail -1)"
+  if [[ -n $BLENDER_LTS ]]; then
+    if snap list blender >/dev/null 2>&1; then
+      snap refresh blender --channel="$BLENDER_LTS" || warn "snap refresh blender falhou"
+    else
+      snap install blender --channel="$BLENDER_LTS" --classic || warn "instalação do Blender falhou"
+    fi
+  else
+    warn "canal LTS do Blender não encontrado no snap"
+  fi
+
   log "Atualizando snaps"
   snap refresh || warn "snap refresh falhou (tente de novo mais tarde)"
   exit 0
@@ -749,6 +762,7 @@ for p in $CLAUDE_PERFIS; do
     && ok "Conta do Claude da $p: CLI em $PROJETOS/$p e menu \"Claude ($p)\"" \
     || fail "Perfil do Claude da $p incompleto (direnv: '${pd:-vazio}')"
 done
+command -v blender >/dev/null && ok "$(blender --version 2>/dev/null | head -1)" || fail "Blender não instalado"
 ok "Node $(node -v), npm $(npm -v), Docker $(docker --version | awk '{print $3}' | tr -d ,), VS Code $(code --version | head -1)"
 
 log "Pronto!"
