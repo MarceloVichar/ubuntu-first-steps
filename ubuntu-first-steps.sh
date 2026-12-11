@@ -73,9 +73,10 @@ EOF
   # ffmpeg: montar vídeos a partir de quadros capturados (gravação de tela para anúncios)
   # libreoffice-calc-nogui + python3-openpyxl: gerar e recalcular planilhas sem tela (testes de produtos .xlsx)
   # libfuse2t64: AppImages (OpenBot) montam a si mesmos com a libfuse 2
+  # adb: agentes controlam o celular Android (mobile-mcp); o servidor adb só sobe quando usado
   apt-get install -y zsh git curl wget ca-certificates gnupg build-essential \
                      fonts-powerline unzip flatpak xdotool imagemagick ydotool ffmpeg \
-                     libreoffice-calc-nogui python3-openpyxl libfuse2t64
+                     libreoffice-calc-nogui python3-openpyxl libfuse2t64 adb
 
   # O Ubuntu restringe user namespaces sem privilégio; sem este perfil (o mesmo que vem no
   # AppImage, resources/linux/openbot.apparmor) o sandbox do Electron do OpenBot não sobe.
