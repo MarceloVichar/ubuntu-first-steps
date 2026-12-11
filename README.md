@@ -28,6 +28,8 @@ Script que prepara um Ubuntu novo para desenvolvimento, de forma não interativa
 | **Docker Engine + Compose v2** | repo oficial `download.docker.com` | Usuário adicionado ao grupo `docker`. Daemon **sob demanda** (`docker.socket`) |
 | **VS Code** | repo oficial da Microsoft | |
 | **Claude Code** e **omp** (oh-my-pi) | instaladores oficiais (`claude.ai/install.sh`, `omp.sh/install`), se faltarem | Instruções globais compartilhadas, skills do Claude no omp, modo sem aprovações. O navegador do omp usa o seu Chrome (perfil e logins) via relay; passo manual único: em `chrome://extensions`, ative o Modo do desenvolvedor, clique em "Carregar sem compactação" e escolha `~/.omp/browser-relay/extension` |
+| **Claude Desktop** | repo apt oficial `downloads.claude.ai` (chave conferida pela impressão digital), formato `.sources` | Beta no Linux. Uma instância por conta: ver [Claude: uma conta por empresa](#claude-uma-conta-por-empresa) |
+| **direnv** | apt, hook no `~/.zshrc` | Variáveis por pasta (`.envrc`); usado para trocar a conta do Claude por empresa |
 | **OpenBot** | AppImage da última release em `~/Applications/OpenBot.AppImage` (sha512 conferido), `libfuse2t64` e perfil AppArmor `/etc/apparmor.d/openbot` | Workspace multiagente (Codex, Claude, Grok); se atualiza sozinho. O perfil deixa o sandbox do Electron funcionar sem `--no-sandbox` |
 | **Obsidian** | AppImage oficial da última release em `~/Applications/Obsidian.AppImage` (sha256 do GitHub conferido), atalho no menu, `obsidian://` registrado e perfil AppArmor `/etc/apparmor.d/obsidian` | Notas em Markdown (segundo cérebro). Atalho sem o `--no-sandbox` que vem no AppImage |
 | **Vinegar** (Roblox Studio) | flatpak do Flathub, escopo do usuário (`org.vinegarhq.Vinegar`) | O Studio não tem versão Linux; o Vinegar roda via Wine e baixa o Studio na 1ª abertura |
@@ -115,6 +117,32 @@ O omp também é configurado com:
 - Modelo padrão `anthropic/claude-opus-5-5`
 
 Para continuar no omp uma conversa começada no Claude Code: `omp --from-claude`.
+
+## Claude: uma conta por empresa
+
+Cada empresa tem uma pasta em `~/projects` (`PROJETOS`). Os projetos pessoais ficam na raiz. A conta do Claude é escolhida pela pasta, sem logout:
+
+| Onde | Conta | CLI (`claude`) | Desktop |
+|---|---|---|---|
+| `~/projects/*` (pessoal) e `~/projects/tomei` | principal | `~/.claude` | app **Claude** normal |
+| `~/projects/twygo` | da twygo | `~/.claude-twygo` (via `.envrc` + direnv) | **Claude (twygo)** no menu: instância separada |
+
+- Empresas com conta própria ficam em `CLAUDE_PERFIS` (padrão `twygo`); as demais pastas em `EMPRESAS`. Para mais uma: `CLAUDE_PERFIS="twygo acme" ./ubuntu-first-steps.sh --skip-system`.
+- Cada instância tem o próprio login e as próprias sessões da aba Code. O Desktop de um perfil grava o histórico do Claude Code na mesma pasta que o CLI usa naquela empresa, então o `/resume` vê as sessões dos dois lados.
+- Contexto da empresa (stack, convenções, comandos de teste): ponha um `CLAUDE.md` na pasta dela; vale para todos os repositórios dentro.
+
+**Primeiro login de cada conta** (uma vez):
+
+```bash
+cd ~/projects/twygo && claude           # CLI: faz login na conta da twygo
+claude-desktop-perfil twygo --login     # Desktop: login na janela "twygo", depois Enter no terminal
+```
+
+O navegador devolve o login por um link `claude://`, que o sistema entrega ao app padrão. O `--login` aponta esses links para o perfil até você teclar Enter. Sem ele, o login cairia na instância principal.
+
+**Como funciona:** o Claude Desktop assinado ignora `--user-data-dir` e `CLAUDE_USER_DATA_DIR`, mas a pasta de dados sai do `XDG_CONFIG_HOME`. O `claude-desktop-perfil` abre o app com `XDG_CONFIG_HOME=~/.config/claude-perfis/<empresa>`, `CLAUDE_CONFIG_DIR=~/.claude-<empresa>` e `GH_CONFIG_DIR=~/.config/gh`. Os shells que o app abre voltam ao `~/.config` normal (linha no `~/.zshenv`), para `gh`, `git` e VS Code não mudarem. É um contorno não documentado pela Anthropic: se uma atualização quebrar, o CLI continua funcionando por pasta.
+
+Limites: o GNOME agrupa as janelas de todas as contas no mesmo ícone do Claude; os atalhos "Novo chat" e "Nova sessão" do ícone abrem na conta principal.
 
 ## Docker sob demanda
 

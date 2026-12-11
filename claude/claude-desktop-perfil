@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# claude-desktop-perfil — abre o Claude Desktop num perfil separado (outra conta/empresa).
+#
+#   claude-desktop-perfil <nome> [url claude://...]   abre (ou foca) o perfil
+#   claude-desktop-perfil <nome> --login              1º login do perfil (ver abaixo)
+#
+# O Claude Desktop assinado ignora --user-data-dir e CLAUDE_USER_DATA_DIR; a pasta de dados
+# (login, sessões da aba Code, MCP) sai de $XDG_CONFIG_HOME/Claude. Cada perfil tem o próprio
+# XDG_CONFIG_HOME, logo a própria pasta, o próprio login e a própria instância. O histórico do
+# Claude Code fica em ~/.claude-<nome>, o mesmo que o CLI usa nas pastas da empresa (direnv),
+# então /resume enxerga as sessões dos dois lados. gh continua lendo ~/.config/gh.
+#
+# Login: o navegador devolve o login por um link claude://, que o sistema entrega ao app padrão
+# (o perfil principal). --login aponta o claude:// para este perfil até você terminar.
+set -euo pipefail
+
+nome="${1:?uso: claude-desktop-perfil <nome> [--login | url]}"; shift
+[[ $nome =~ ^[a-z0-9-]+$ ]] || { echo "nome inválido: $nome (use a-z, 0-9, -)" >&2; exit 1; }
+
+perfil="$HOME/.config/claude-perfis/$nome"
+mkdir -p "$perfil"
+export XDG_CONFIG_HOME="$perfil"
+export GH_CONFIG_DIR="${GH_CONFIG_DIR:-$HOME/.config/gh}"
+export CLAUDE_CONFIG_DIR="$HOME/.claude-$nome"
+export CLAUDE_DESKTOP_PERFIL="$nome"   # o ~/.zshenv devolve o XDG_CONFIG_HOME normal aos shells
+
+if [[ ${1:-} == --login ]]; then
+  padrao="$(XDG_CONFIG_HOME="$HOME/.config" xdg-mime query default x-scheme-handler/claude)"
+  XDG_CONFIG_HOME="$HOME/.config" xdg-mime default "claude-$nome.desktop" x-scheme-handler/claude
+  trap 'XDG_CONFIG_HOME="$HOME/.config" xdg-mime default "${padrao:-com.anthropic.Claude.desktop}" x-scheme-handler/claude' EXIT
+  setsid /usr/bin/claude-desktop >/dev/null 2>&1 &
+  echo "Faça o login na janela do perfil \"$nome\" (o retorno do navegador vai para ela)."
+  read -rp "Quando terminar, tecle Enter para devolver os links claude:// ao perfil principal. "
+  exit 0
+fi
+
+exec /usr/bin/claude-desktop "$@"

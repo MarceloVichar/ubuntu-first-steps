@@ -5,7 +5,8 @@
 #  Testado em: Ubuntu 26.04 LTS.
 #  Instala: atualizações do sistema, Git, Zsh + Oh My Zsh (agnoster), NVM + Node
 #  LTS, Yarn/pnpm (Corepack), Docker Engine + Compose, VS Code, GitHub CLI e
-#  chave SSH cadastrada no GitHub, swap em zram, menu de boot no dual boot.
+#  chave SSH cadastrada no GitHub, Claude Code + Desktop com uma conta por
+#  empresa, swap em zram, menu de boot no dual boot.
 #
 #  Uso:
 #     ./ubuntu-first-steps.sh
@@ -13,6 +14,7 @@
 #     ./ubuntu-first-steps.sh --skip-system   # só reaplica configs do usuário (sem senha)
 #     ./ubuntu-first-steps.sh --sudo-sem-senha # libera sudo e pkexec sem senha (PC pessoal)
 #     KB_LAYOUT=us KB_MODEL=pc105 ./ubuntu-first-steps.sh   # outro teclado (padrão: br abnt2)
+#     CLAUDE_PERFIS="twygo acme" ./ubuntu-first-steps.sh    # empresas com conta própria do Claude
 #
 #  Nenhuma versão é fixada: Node sempre na LTS vigente, NVM na última release,
 #  demais pacotes pelos repositórios oficiais. Pode ser executado várias vezes.
@@ -23,6 +25,9 @@ GIT_NAME="${GIT_NAME:-MarceloVichar}"
 GIT_EMAIL="${GIT_EMAIL:-marcos.marcelo43@gmail.com}"
 KB_LAYOUT="${KB_LAYOUT:-br}"      # layout do teclado (br = Português Brasil)
 KB_MODEL="${KB_MODEL:-abnt2}"     # modelo físico (abnt2 = teclado brasileiro com Ç)
+PROJETOS="${PROJETOS:-$HOME/projects}"   # uma pasta por empresa aqui dentro (projetos pessoais na raiz)
+EMPRESAS="${EMPRESAS:-tomei twygo}"      # empresas na conta principal do Claude ou com conta própria
+CLAUDE_PERFIS="${CLAUDE_PERFIS:-twygo}"  # empresas com conta própria do Claude (fora da principal)
 
 log()  { printf '\n\033[1;34m==>\033[0m \033[1m%s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m[aviso]\033[0m %s\n' "$*"; }
@@ -216,10 +221,33 @@ Architectures: $ARCH
 Signed-By: /etc/apt/keyrings/githubcli-archive-keyring.gpg
 EOF
 
-  log "Instalando Docker, VS Code e GitHub CLI"
+  log "Repositório oficial do Claude Desktop"
+  # chave conferida pela impressão digital publicada em code.claude.com/docs/en/desktop-linux
+  curl -fsSL https://downloads.claude.ai/claude-desktop/key.asc -o /usr/share/keyrings/claude-desktop-archive-keyring.asc
+  if gpg --show-keys --with-colons /usr/share/keyrings/claude-desktop-archive-keyring.asc 2>/dev/null \
+       | grep -q '^fpr:.*:31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE:$'; then
+    chmod a+r /usr/share/keyrings/claude-desktop-archive-keyring.asc
+    # o pacote se registraria em claude-desktop.list; o repo fica só no .sources abaixo
+    echo 'CLAUDE_DESKTOP_ADD_REPO="false"' > /etc/default/claude-desktop
+    rm -f /etc/apt/sources.list.d/claude-desktop.list
+    cat > /etc/apt/sources.list.d/claude-desktop.sources <<EOF
+Types: deb
+URIs: https://downloads.claude.ai/claude-desktop/apt/stable
+Suites: stable
+Components: main
+Architectures: $ARCH
+Signed-By: /usr/share/keyrings/claude-desktop-archive-keyring.asc
+EOF
+  else
+    warn "Chave do Claude Desktop com impressão digital inesperada; repositório não adicionado"
+    rm -f /usr/share/keyrings/claude-desktop-archive-keyring.asc /etc/apt/sources.list.d/claude-desktop.sources
+  fi
+
+  log "Instalando Docker, VS Code, GitHub CLI, Claude Desktop e direnv"
   apt-get update -qq
   apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin \
-                     docker-compose-plugin code gh
+                     docker-compose-plugin code gh direnv
+  [[ -f /etc/apt/sources.list.d/claude-desktop.sources ]] && apt-get install -y claude-desktop
   apt-get autoremove -y
 
   # Docker sob demanda: o daemon só sobe no primeiro comando `docker`,
@@ -307,6 +335,7 @@ path=("$HOME/.local/bin" "$HOME/bin" $path)
 DEFAULT_USER="$USER"                   # agnoster: esconde usuario@maquina no prompt
 zstyle ':omz:plugins:nvm' lazy yes     # NVM só carrega ao usar node/npm/yarn (terminal abre rápido)
 zstyle ':omz:update' mode reminder     # avisa quando houver update do Oh My Zsh
+command -v direnv >/dev/null && eval "$(direnv hook zsh)"   # .envrc por pasta (conta do Claude por empresa)
 # --------------------------
 ZSHRC
 )"
@@ -339,6 +368,14 @@ if ! grep -q "ubuntu-first-steps" "$HOME/.zshenv" 2>/dev/null; then
   cat >> "$HOME/.zshenv" <<'ZSHENV'
 # ubuntu-first-steps: variáveis pessoais (export automático de tudo em ~/.env)
 [[ -r ~/.env ]] && { set -a; source ~/.env; set +a; }
+ZSHENV
+fi
+# Claude Desktop em perfil (claude-desktop-perfil) troca o XDG_CONFIG_HOME para separar a
+# conta; shells e comandos que ele abre voltam ao ~/.config normal (gh, git, VS Code...)
+if ! grep -q "CLAUDE_DESKTOP_PERFIL" "$HOME/.zshenv" 2>/dev/null; then
+  cat >> "$HOME/.zshenv" <<'ZSHENV'
+# ubuntu-first-steps: dentro de um perfil do Claude Desktop, ~/.config continua sendo o normal
+[[ -n $CLAUDE_DESKTOP_PERFIL ]] && export XDG_CONFIG_HOME="$HOME/.config"
 ZSHENV
 fi
 
@@ -439,6 +476,36 @@ if command -v omp >/dev/null; then
   omp token anthropic >/dev/null 2>&1 || warn "omp sem login na Anthropic: rode 'omp login' uma vez"
 fi
 command -v claude >/dev/null && { claude --version >/dev/null 2>&1 || true; }
+
+# ------------------------------------------------ Claude: uma conta por empresa
+# Conta principal (projetos pessoais e empresas fora de CLAUDE_PERFIS): ~/.claude no CLI e o
+# Claude Desktop normal. Cada empresa de CLAUDE_PERFIS tem conta própria: o CLI usa
+# ~/.claude-<empresa> dentro de $PROJETOS/<empresa> (direnv) e o Desktop abre numa instância
+# separada ("Claude (<empresa>)" no menu), gravando o histórico na mesma pasta do CLI.
+log "Claude: pastas por empresa ($EMPRESAS) e contas próprias ($CLAUDE_PERFIS)"
+mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
+ln -sfn "$REPO_DIR/claude/claude-desktop-perfil" "$HOME/.local/bin/claude-desktop-perfil"
+for e in $EMPRESAS $CLAUDE_PERFIS; do mkdir -p "$PROJETOS/$e"; done
+for p in $CLAUDE_PERFIS; do
+  if [[ ! -f $PROJETOS/$p/.envrc ]]; then
+    cat > "$PROJETOS/$p/.envrc" <<EOF
+# ubuntu-first-steps: conta do Claude da $p nesta pasta e abaixo (login próprio, histórico próprio)
+export CLAUDE_CONFIG_DIR="\$HOME/.claude-$p"
+EOF
+  fi
+  command -v direnv >/dev/null && direnv allow "$PROJETOS/$p"
+  cat > "$HOME/.local/share/applications/claude-$p.desktop" <<EOF
+[Desktop Entry]
+Name=Claude ($p)
+Comment=Claude Desktop na conta da $p
+Exec=$HOME/.local/bin/claude-desktop-perfil $p %U
+Icon=claude-desktop
+Type=Application
+StartupNotify=true
+Categories=Utility;Development;
+EOF
+done
+update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null || true
 
 # ------------------------------------------------------------------- OpenBot
 # Workspace multiagente (Codex, Claude, Grok...). AppImage em ~/Applications: o próprio app
@@ -615,6 +682,13 @@ sshout="$(ssh -T -o BatchMode=yes git@github.com 2>&1 || true)"   # ssh -T sempr
 [[ $sshout == *"successfully authenticated"* ]] && ok "SSH com GitHub" || fail "SSH com GitHub: $sshout"
 gh auth status -h github.com >/dev/null 2>&1 && ok "GitHub CLI autenticado" || fail "GitHub CLI não autenticado"
 [[ -L $HOME/.omp/agent/AGENTS.md && -f $HOME/.claude/CLAUDE.md ]] && ok "omp e Claude Code com as mesmas instruções globais (~/.claude/CLAUDE.md)" || fail "Instruções globais do omp/Claude não configuradas"
+command -v claude-desktop >/dev/null && ok "Claude Desktop $(dpkg-query -W -f '${Version}' claude-desktop)" || fail "Claude Desktop não instalado"
+for p in $CLAUDE_PERFIS; do
+  pd="$(cd "$PROJETOS/$p" && direnv exec . printenv CLAUDE_CONFIG_DIR 2>/dev/null || true)"
+  [[ $pd == "$HOME/.claude-$p" && -f $HOME/.local/share/applications/claude-$p.desktop ]] \
+    && ok "Conta do Claude da $p: CLI em $PROJETOS/$p e menu \"Claude ($p)\"" \
+    || fail "Perfil do Claude da $p incompleto (direnv: '${pd:-vazio}')"
+done
 ok "Node $(node -v), npm $(npm -v), Docker $(docker --version | awk '{print $3}' | tr -d ,), VS Code $(code --version | head -1)"
 
 log "Pronto!"
