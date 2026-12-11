@@ -243,12 +243,28 @@ EOF
     rm -f /usr/share/keyrings/claude-desktop-archive-keyring.asc /etc/apt/sources.list.d/claude-desktop.sources
   fi
 
+  log "Repositório oficial do mise (versões de terraform, tflint etc. por projeto)"
+  install -dm 755 /etc/apt/keyrings
+  curl -fsSL https://mise.jdx.dev/gpg-key.pub | gpg --dearmor --yes -o /etc/apt/keyrings/mise-archive-keyring.gpg
+  echo "deb [signed-by=/etc/apt/keyrings/mise-archive-keyring.gpg arch=$ARCH] https://mise.jdx.dev/deb stable main" \
+    > /etc/apt/sources.list.d/mise.list
+
   log "Instalando Docker, VS Code, GitHub CLI, Claude Desktop e direnv"
   apt-get update -qq
   apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin \
-                     docker-compose-plugin code gh direnv
+                     docker-compose-plugin code gh direnv mise git-crypt
   [[ -f /etc/apt/sources.list.d/claude-desktop.sources ]] && apt-get install -y claude-desktop
   apt-get autoremove -y
+
+  # AWS CLI v2: instalador oficial (não há pacote apt da v2); --update atualiza a instalação
+  tmp="$(mktemp -d)"
+  if curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" -o "$tmp/awscli.zip" \
+     && unzip -q "$tmp/awscli.zip" -d "$tmp"; then
+    "$tmp/aws/install" --update >/dev/null
+  else
+    warn "AWS CLI: download falhou"
+  fi
+  rm -rf "$tmp"
 
   # Docker sob demanda: o daemon só sobe no primeiro comando `docker`,
   # em vez de ficar rodando desde o boot.
@@ -372,6 +388,15 @@ ZSHENV
 fi
 # Claude Desktop em perfil (claude-desktop-perfil) troca o XDG_CONFIG_HOME para separar a
 # conta; shells e comandos que ele abre voltam ao ~/.config normal (gh, git, VS Code...)
+# mise por shims no PATH (sem hook no prompt): terraform e tflint globais; cada projeto
+# fixa a própria versão (.terraform-version / mise.toml)
+if ! grep -q "mise/shims" "$HOME/.zshenv" 2>/dev/null; then
+  cat >> "$HOME/.zshenv" <<'ZSHENV'
+# ubuntu-first-steps: ferramentas do mise (terraform, tflint) por shims, sem hook no prompt
+export PATH="$HOME/.local/share/mise/shims:$PATH"
+ZSHENV
+fi
+command -v mise >/dev/null && mise use -g -q terraform@latest tflint@latest >/dev/null 2>&1 || true
 if ! grep -q "CLAUDE_DESKTOP_PERFIL" "$HOME/.zshenv" 2>/dev/null; then
   cat >> "$HOME/.zshenv" <<'ZSHENV'
 # ubuntu-first-steps: dentro de um perfil do Claude Desktop, ~/.config continua sendo o normal
