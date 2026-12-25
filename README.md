@@ -173,15 +173,16 @@ sudo systemctl enable --now docker.service containerd.service
 
 ## Androids headless (Redroid)
 
-Três Androids 14 leves em container (um por conta), sem Android Studio: ~600 MB de RAM cada, GPU do host (mesa) e tradução ARM inclusa. O script instala o `scrcpy` e deixa o módulo `binder_linux` carregando no boot.
+Androids 14 leves em container (um por conta), sem Android Studio: ~600 MB de RAM cada, GPU do host (mesa) e tradução ARM inclusa. O script instala o `scrcpy` e deixa o módulo `binder_linux` carregando no boot.
 
 ```bash
-cp -r redroid ~/redroid
-~/redroid/tela.sh          # sobe os 3 e abre as telas (ou: ./tela.sh 2)
-~/redroid/instalar.sh app.apk   # instala um APK nos 3
+cp -r redroid ~/redroid          # edite ~/redroid/contas.txt: linha N = nome do contaN
+~/redroid/tela.sh                # sobe todos e abre as telas (ou: ./tela.sh 2)
+~/redroid/instalar-loja.sh       # Aurora Store (F-Droid) em todos; apps vêm do Google Play
+~/redroid/novo.sh "Nome"         # cria mais um, já com nome, fuso de SP e Aurora
 ```
 
-Cada Android guarda seus dados em `~/redroid/data/contaN`. O adb de cada um fica em `127.0.0.1:5551..5553`. Para parar: `docker compose -f ~/redroid/compose.yml stop`.
+Cada Android guarda seus dados em `~/redroid/data/contaN` e responde no adb em `127.0.0.1:555N`. Para instalar um APK: `./instalar.sh app.apk` (só em um: `SO=N`). Para parar: `docker compose -f ~/redroid/compose.yml stop`.
 
 ## Problemas conhecidos (já tratados pelo script)
 
