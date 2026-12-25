@@ -171,6 +171,18 @@ Se preferir o Docker sempre ligado:
 sudo systemctl enable --now docker.service containerd.service
 ```
 
+## Androids headless (Redroid)
+
+Três Androids 14 leves em container (um por conta), sem Android Studio: ~600 MB de RAM cada, GPU do host (mesa) e tradução ARM inclusa. O script instala o `scrcpy` e deixa o módulo `binder_linux` carregando no boot.
+
+```bash
+cp -r redroid ~/redroid
+~/redroid/tela.sh          # sobe os 3 e abre as telas (ou: ./tela.sh 2)
+~/redroid/instalar.sh app.apk   # instala um APK nos 3
+```
+
+Cada Android guarda seus dados em `~/redroid/data/contaN`. O adb de cada um fica em `127.0.0.1:5551..5553`. Para parar: `docker compose -f ~/redroid/compose.yml stop`.
+
 ## Problemas conhecidos (já tratados pelo script)
 
 - **Símbolos do agnoster quebrados ou desalinhados**: o `fonts-powerline` sozinho só "empresta" os símbolos de outra fonte. O script instala a MesloLGS NF, que já tem os glifos. Feche e abra o terminal depois de rodar.

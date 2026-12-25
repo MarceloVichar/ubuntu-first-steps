@@ -74,9 +74,10 @@ EOF
   # libreoffice-calc-nogui + python3-openpyxl: gerar e recalcular planilhas sem tela (testes de produtos .xlsx)
   # libfuse2t64: AppImages (OpenBot) montam a si mesmos com a libfuse 2
   # adb: agentes controlam o celular Android (mobile-mcp); o servidor adb só sobe quando usado
+  # scrcpy: tela dos Androids headless (Redroid, ver redroid/)
   apt-get install -y zsh git curl wget ca-certificates gnupg build-essential \
                      fonts-powerline unzip flatpak xdotool imagemagick ydotool ffmpeg \
-                     libreoffice-calc-nogui python3-openpyxl libfuse2t64 adb
+                     libreoffice-calc-nogui python3-openpyxl libfuse2t64 adb scrcpy
 
   # O Ubuntu restringe user namespaces sem privilégio; sem este perfil (o mesmo que vem no
   # AppImage, resources/linux/openbot.apparmor) o sandbox do Electron do OpenBot não sobe.
@@ -273,6 +274,11 @@ EOF
   systemctl enable docker.socket >/dev/null 2>&1 || true
   groupadd -f docker
   usermod -aG docker "$TARGET_USER"
+
+  # Redroid (Android em container, ver redroid/): precisa do binder no boot
+  echo binder_linux > /etc/modules-load.d/redroid.conf
+  echo 'options binder_linux devices="binder,hwbinder,vndbinder"' > /etc/modprobe.d/redroid.conf
+  modprobe binder_linux devices="binder,hwbinder,vndbinder" || warn "binder_linux: módulo não carregou"
 
   log "Zsh como shell padrão de $TARGET_USER"
   usermod -s "$(command -v zsh)" "$TARGET_USER"
