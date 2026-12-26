@@ -21,6 +21,7 @@ Script que prepara um Ubuntu novo para desenvolvimento, de forma não interativa
 | PATH no zsh | `~/.local/bin` no `.zshrc`; `.zprofile` carrega `/etc/profile` e `~/.profile`; `~/.config/environment.d` para a sessão gráfica | Sem isso, o `claude` e outras ferramentas instaladas em `~/.local/bin` não aparecem no zsh |
 | **Variáveis de ambiente** | `~/.env` (chmod 600), carregado pelo `~/.zshenv` | Lido por todo zsh: terminal, scripts, comandos não interativos e Claude Code |
 | **Teclado** | `br` / `abnt2` na sessão (gsettings), na tela de login e no console (`localectl`) | Mude com `KB_LAYOUT` / `KB_MODEL` |
+| **Login com senha** | `AutomaticLoginEnable=false` no GDM; chaveiro padrão = `login` | A senha da tela de login destrava o chaveiro do GNOME, então os apps (Chrome, VS Code etc.) não pedem senha de novo |
 | Plugins | `git docker docker-compose nvm npm gh zsh-autosuggestions zsh-syntax-highlighting` | |
 | **NVM** | última tag estável, via `git ls-remote` (sem limite da API) | Carregado sob demanda: o terminal abre rápido |
 | **Node.js** | `nvm install --lts` + npm mais recente | `default -> lts/*` |

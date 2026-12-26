@@ -65,6 +65,10 @@ EOF
   log "Teclado do sistema: ${4:-br} ${5:-abnt2} (tela de login e console)"
   localectl set-x11-keymap "${4:-br}" "${5:-abnt2}" || warn "localectl falhou"
 
+  log "Tela de login pede senha (sem login automático)"
+  # com login automático o chaveiro do GNOME não abre sozinho e cada app pede a senha de novo
+  [[ -f /etc/gdm3/custom.conf ]] && sed -i 's/^AutomaticLoginEnable=true/AutomaticLoginEnable=false/' /etc/gdm3/custom.conf
+
   log "Atualizando o sistema"
   apt-get update -qq
   apt-get full-upgrade -y
@@ -328,6 +332,13 @@ fi
 # -------------------------------------------------------------------- Teclado
 log "Teclado da sessão: $KB_LAYOUT"
 gsettings set org.gnome.desktop.input-sources sources "[('xkb', '$KB_LAYOUT')]"
+
+# ------------------------------------------------------------- Chaveiro GNOME
+# "login" é o chaveiro que a senha da tela de login destrava; senhas novas dos apps vão para ele
+log "Chaveiro padrão: login"
+mkdir -p "$HOME/.local/share/keyrings"
+echo login > "$HOME/.local/share/keyrings/default"
+chmod 600 "$HOME/.local/share/keyrings/default"
 
 # ------------------------------------------------------------------------ Git
 log "Configurando Git ($GIT_NAME <$GIT_EMAIL>)"
